@@ -1,0 +1,199 @@
+-- BookSwap database schema for Supabase.
+-- Run this once in your project's SQL Editor (Dashboard → SQL Editor → New query).
+--
+-- Security model
+--   * Anyone can browse the catalogue, but download links are NOT readable directly:
+--     they are only returned by purchase_book(), after points are spent.
+--   * Points can only change through purchase_book() / upload_book(), which run
+--     on the server. Clients cannot update their own profile row.
+
+-- ------------------------------------------------------------------ tables
+
+create table if not exists public.profiles (
+    id          uuid primary key references auth.users (id) on delete cascade,
+    username    text not null unique check (username ~ '^[A-Za-z0-9_]{3,24}$'),
+    points      integer not null default 100 check (points >= 0),
+    created_at  timestamptz not null default now()
+);
+
+create table if not exists public.books (
+    id            bigint generated always as identity primary key,
+    title         text not null check (char_length(title) between 1 and 150),
+    author        text not null check (char_length(author) between 1 and 100),
+    category      text not null check (category in ('Technology','Fiction','Science','Business','Other')),
+    cost          integer not null default 0 check (cost between 0 and 1000),
+    rating        numeric(2,1) not null default 4.0 check (rating between 1 and 5),
+    trending      boolean not null default false,
+    image         text,
+    download_url  text not null check (download_url ~* '^https?://'),
+    uploaded_by   uuid references public.profiles (id) on delete set null,
+    created_at    timestamptz not null default now()
+);
+
+create table if not exists public.purchases (
+    user_id     uuid not null references public.profiles (id) on delete cascade,
+    book_id     bigint not null references public.books (id) on delete cascade,
+    created_at  timestamptz not null default now(),
+    primary key (user_id, book_id)
+);
+
+create table if not exists public.wishlist (
+    user_id     uuid not null references public.profiles (id) on delete cascade,
+    book_id     bigint not null references public.books (id) on delete cascade,
+    created_at  timestamptz not null default now(),
+    primary key (user_id, book_id)
+);
+
+-- --------------------------------------------------------- row level security
+
+alter table public.profiles  enable row level security;
+alter table public.books     enable row level security;
+alter table public.purchases enable row level security;
+alter table public.wishlist  enable row level security;
+
+drop policy if exists "profiles: read own"   on public.profiles;
+drop policy if exists "books: public read"   on public.books;
+drop policy if exists "purchases: read own"  on public.purchases;
+drop policy if exists "wishlist: read own"   on public.wishlist;
+drop policy if exists "wishlist: add own"    on public.wishlist;
+drop policy if exists "wishlist: remove own" on public.wishlist;
+
+create policy "profiles: read own"   on public.profiles  for select using (id = auth.uid());
+create policy "books: public read"   on public.books     for select using (true);
+create policy "purchases: read own"  on public.purchases for select using (user_id = auth.uid());
+create policy "wishlist: read own"   on public.wishlist  for select using (user_id = auth.uid());
+create policy "wishlist: add own"    on public.wishlist  for insert with check (user_id = auth.uid());
+create policy "wishlist: remove own" on public.wishlist  for delete using (user_id = auth.uid());
+
+-- Table privileges: clients may only read (and edit their wishlist).
+revoke all on public.profiles, public.books, public.purchases, public.wishlist from anon, authenticated;
+grant select on public.profiles, public.purchases to authenticated;
+grant select, insert, delete on public.wishlist to authenticated;
+-- Every book column except download_url is publicly readable.
+grant select (id, title, author, category, cost, rating, trending, image, uploaded_by, created_at)
+    on public.books to anon, authenticated;
+
+-- ------------------------------------------------------------------ functions
+
+-- Create a profile row whenever someone signs up.
+create or replace function public.handle_new_user()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+    v_name text := nullif(trim(new.raw_user_meta_data ->> 'username'), '');
+begin
+    if v_name is null or v_name !~ '^[A-Za-z0-9_]{3,24}$' then
+        v_name := 'reader_' || substr(replace(new.id::text, '-', ''), 1, 8);
+    end if;
+    if exists (select 1 from public.profiles where lower(username) = lower(v_name)) then
+        v_name := left(v_name, 19) || '_' || substr(replace(new.id::text, '-', ''), 1, 4);
+    end if;
+    insert into public.profiles (id, username) values (new.id, v_name);
+    return new;
+end $$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+    after insert on auth.users
+    for each row execute function public.handle_new_user();
+
+create or replace function public.username_available(p_username text)
+returns boolean language sql security definer set search_path = public stable as $$
+    select not exists (select 1 from public.profiles where lower(username) = lower(trim(p_username)));
+$$;
+
+-- Spend points on a book (once) and return its download link.
+create or replace function public.purchase_book(p_book_id bigint)
+returns json language plpgsql security definer set search_path = public as $$
+declare
+    v_uid    uuid := auth.uid();
+    v_cost   integer;
+    v_url    text;
+    v_points integer;
+begin
+    if v_uid is null then raise exception 'Please log in first.'; end if;
+
+    select cost, download_url into v_cost, v_url from books where id = p_book_id;
+    if not found then raise exception 'Book not found.'; end if;
+
+    if exists (select 1 from purchases where user_id = v_uid and book_id = p_book_id) then
+        select points into v_points from profiles where id = v_uid;
+        return json_build_object('url', v_url, 'points', v_points, 'charged', false);
+    end if;
+
+    update profiles set points = points - v_cost
+        where id = v_uid and points >= v_cost
+        returning points into v_points;
+    if not found then
+        select points into v_points from profiles where id = v_uid;
+        raise exception 'Not enough points. You have %, this book costs %.', coalesce(v_points, 0), v_cost;
+    end if;
+
+    insert into purchases (user_id, book_id) values (v_uid, p_book_id);
+    return json_build_object('url', v_url, 'points', v_points, 'charged', true);
+end $$;
+
+-- Add a book to the library. Rewards +100 points for up to 5 uploads per 24 hours.
+create or replace function public.upload_book(
+    p_title text, p_author text, p_category text, p_cost integer, p_rating numeric, p_url text)
+returns json language plpgsql security definer set search_path = public as $$
+declare
+    v_uid    uuid := auth.uid();
+    v_id     bigint;
+    v_recent integer;
+    v_reward integer := 0;
+    v_points integer;
+begin
+    if v_uid is null then raise exception 'Please log in first.'; end if;
+
+    select count(*) into v_recent from books
+        where uploaded_by = v_uid and created_at > now() - interval '24 hours';
+
+    insert into books (title, author, category, cost, rating, download_url, uploaded_by)
+        values (trim(p_title), trim(p_author), p_category, p_cost, round(p_rating, 1), trim(p_url), v_uid)
+        returning id into v_id;
+
+    -- Uploaders own their own book.
+    insert into purchases (user_id, book_id) values (v_uid, v_id);
+
+    if v_recent < 5 then v_reward := 100; end if;
+    update profiles set points = points + v_reward where id = v_uid returning points into v_points;
+
+    return json_build_object('id', v_id, 'points', v_points, 'reward', v_reward);
+end $$;
+
+revoke execute on function public.handle_new_user()                 from public, anon, authenticated;
+revoke execute on function public.purchase_book(bigint)             from public, anon;
+revoke execute on function public.upload_book(text, text, text, integer, numeric, text) from public, anon;
+grant  execute on function public.purchase_book(bigint)             to authenticated;
+grant  execute on function public.upload_book(text, text, text, integer, numeric, text) to authenticated;
+grant  execute on function public.username_available(text)          to anon, authenticated;
+
+-- ---------------------------------------------------------------- seed data
+-- Starter catalogue (only inserted when the table is empty).
+
+insert into public.books (title, author, category, cost, rating, trending, image, download_url)
+select * from (values
+    ('Clean Code', 'Robert C. Martin', 'Technology', 50, 4.8, true, 'images/cleancode.jpg', 'https://ptgmedia.pearsoncmg.com/images/9780132350884/samplepages/9780132350884.pdf'),
+    ('The Great Gatsby', 'F. Scott Fitzgerald', 'Fiction', 20, 4.5, true, 'images/greatgatsby.jpg', 'https://www.gutenberg.org/files/64317/64317-pdf.pdf'),
+    ('Astrophysics for People in a Hurry', 'Neil deGrasse Tyson', 'Science', 40, 4.9, true, 'images/astrophysics.jpg', 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf'),
+    ('UI Design 2025', 'Sarah Jenkins', 'Technology', 60, 4.2, false, 'images/uidesign.jpg', 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf'),
+    ('Modern Biology', 'Dr. A. P. Raven', 'Science', 35, 4, false, 'images/biology.jpg', 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf'),
+    ('Harry Potter', 'J.K. Rowling', 'Fiction', 45, 4.7, true, 'images/harrypotter.jpg', 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf'),
+    ('History of Rome', 'Mary Beard', 'Other', 30, 3.8, false, 'images/rome.jpg', 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf'),
+    ('Python Mastery', 'Eric Matthes', 'Technology', 55, 4.6, false, 'images/python.jpg', 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf'),
+    ('Chemistry Basics', 'John Moore', 'Science', 25, 4.1, false, 'images/chemistry.jpg', 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf'),
+    ('The Alchemist', 'Paulo Coelho', 'Fiction', 15, 4.3, true, 'images/TheAlchemist.jpg', 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf'),
+    ('Data Structures', 'Gayle L. McDowell', 'Technology', 70, 4.4, false, 'images/DSA.jpg', 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf'),
+    ('Quantum Physics', 'Richard Feynman', 'Science', 80, 4.9, true, 'images/Qphysics.jpg', 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf'),
+    ('To Kill a Mockingbird', 'Harper Lee', 'Fiction', 30, 4.6, false, 'images/mockingbird.jpg', 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf'),
+    ('Machine Learning', 'Andrew Ng', 'Technology', 90, 4.8, true, 'images/ML.jpg', 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf'),
+    ('Genetics 101', 'Dr. Siddra Ijaz', 'Science', 45, 4.2, false, 'images/genetics.png', 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf'),
+    ('1984', 'George Orwell', 'Fiction', 25, 4.5, true, 'images/1984.jpg', 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf'),
+    ('Web Development', 'Angela Yu', 'Technology', 65, 4.3, false, null, 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf'),
+    ('Environmental Science', 'G. Tyler Miller', 'Science', 50, 4.7, true, null, 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf'),
+    ('The Hobbit', 'J.R.R. Tolkien', 'Fiction', 40, 4.4, false, null, 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf'),
+    ('Cybersecurity Basics', 'Kevin Mitnick', 'Technology', 75, 4.6, true, null, 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf'),
+    ('Relativity Theory', 'Albert Einstein', 'Science', 85, 4.5, false, null, 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf'),
+    ('Pride and Prejudice', 'Jane Austen', 'Fiction', 20, 4.3, true, null, 'https://www.gutenberg.org/files/1342/1342-pdf.pdf')
+) as v (title, author, category, cost, rating, trending, image, download_url)
+where not exists (select 1 from public.books);
