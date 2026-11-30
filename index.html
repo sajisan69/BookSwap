@@ -3,239 +3,243 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>BookSwap</title>
+    <title>BookSwap — Share and discover books</title>
+    <meta name="description" content="BookSwap: a community library where readers share books and earn points.">
+    <meta name="theme-color" content="#4f46e5">
+    <link rel="icon" href="BookSwapLogo.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="style.css">
+    <script>
+        // Apply the saved theme before first paint to avoid a flash.
+        if (localStorage.getItem('bs_theme') === 'dark') document.documentElement.classList.add('dark-mode');
+    </script>
 </head>
 
 <body>
-
     <div class="app-container">
-        
-        <aside class="sidebar">
+
+        <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="closeSidebar()"></div>
+
+        <aside class="sidebar" id="sidebar">
             <div class="brand">
                 <i class="fas fa-book-open"></i> BookSwap
+                <button class="icon-btn sidebar-close" onclick="closeSidebar()" aria-label="Close menu"><i class="fas fa-times"></i></button>
             </div>
 
-            <div class="user-summary" id="userSummarySection">
-                <div class="avatar-circle">
-                    <i class="fas fa-user"></i>
-                </div>
+            <div class="user-summary">
+                <div class="avatar-circle" id="uAvatar"><i class="fas fa-user"></i></div>
                 <div class="user-text">
                     <h4 id="uName">Guest</h4>
-                    <span id="uStatus">Not Logged In</span>
+                    <span id="uStatus">Not logged in</span>
                 </div>
             </div>
 
-            <ul class="nav-menu">
-                <li class="nav-label">Browse</li>
-                
-                <li class="nav-item active" onclick="switchView('home')">
-                    <i class="fas fa-home"></i> Home
-                </li>
+            <nav>
+                <ul class="nav-menu">
+                    <li class="nav-label">Browse</li>
+                    <li><button class="nav-item active" data-view="home" onclick="switchView('home')">
+                        <i class="fas fa-home"></i> Home
+                    </button></li>
 
-                <li class="nav-label">My Library</li>
-                <li class="nav-item" onclick="handleRestrictedAction('wishlist')">
-                    <i class="fas fa-heart"></i> Wishlist
-                    <i class="fas fa-lock lock-icon"></i>
-                </li>
-                <li class="nav-item" onclick="handleRestrictedAction('history')">
-                    <i class="fas fa-history"></i> History
-                    <i class="fas fa-lock lock-icon"></i>
-                </li>
-                
-                <li class="nav-label">Actions</li>
-                <li class="nav-item" onclick="handleRestrictedAction('upload')">
-                    <i class="fas fa-cloud-upload-alt"></i> Upload Book
-                    <i class="fas fa-lock lock-icon"></i>
-                </li>
-            </ul>
+                    <li class="nav-label">My Library</li>
+                    <li><button class="nav-item" data-view="wishlist" onclick="handleRestrictedAction('wishlist')">
+                        <i class="fas fa-heart"></i> Wishlist
+                        <span class="nav-count" id="wishCount"></span>
+                        <i class="fas fa-lock lock-icon"></i>
+                    </button></li>
+                    <li><button class="nav-item" data-view="history" onclick="handleRestrictedAction('history')">
+                        <i class="fas fa-history"></i> History
+                        <i class="fas fa-lock lock-icon"></i>
+                    </button></li>
+
+                    <li class="nav-label">Actions</li>
+                    <li><button class="nav-item" data-view="upload" onclick="handleRestrictedAction('upload')">
+                        <i class="fas fa-cloud-upload-alt"></i> Upload Book
+                        <i class="fas fa-lock lock-icon"></i>
+                    </button></li>
+                </ul>
+            </nav>
 
             <div class="sidebar-footer">
-                <div class="btn-sidebar" onclick="toggleTheme()">
+                <span class="mode-pill" id="modePill" hidden title="Data is saved only in this browser. Add Supabase keys in config.js to go live.">
+                    <i class="fas fa-flask"></i> Demo mode
+                </span>
+                <button class="btn-sidebar" onclick="toggleTheme()">
                     <i id="themeIcon" class="fas fa-moon"></i>
                     <span id="themeText">Dark Mode</span>
-                </div>
-                <button id="authBtn" class="btn-primary" onclick="openAuthModal('login')">
-                    Login / Join
                 </button>
+                <button id="authBtn" class="btn-primary" onclick="openAuthModal('login')">Login / Join</button>
             </div>
         </aside>
+
         <main class="main-content">
             <header class="top-header">
+                <button class="icon-btn menu-toggle" onclick="openSidebar()" aria-label="Open menu"><i class="fas fa-bars"></i></button>
                 <div class="search-container">
                     <i class="fas fa-search"></i>
-                    <input type="text" id="searchInput" placeholder="Search title, author, category..." onkeyup="handleSearch()">
+                    <input type="search" id="searchInput" placeholder="Search title, author, category…" autocomplete="off" aria-label="Search books">
                 </div>
                 <div class="header-right">
-                    <div class="points-badge" id="pointsDisplay" style="display:none;">
-                        <i class="fas fa-coins"></i> <span id="uPoints">0</span> pts
+                    <div class="points-badge" id="pointsDisplay" hidden title="Your points">
+                        <i class="fas fa-coins"></i> <span id="uPoints">0</span><span class="pts-label"> pts</span>
                     </div>
                 </div>
             </header>
 
-            <div class="content-body">
-                
+            <div class="content-body" id="contentBody">
+
                 <section id="view-home" class="view-section">
+                    <div class="hero" id="heroBanner">
+                        <div>
+                            <h1>Share books. Earn points. Read more.</h1>
+                            <p>Upload a book to earn <strong>+100 points</strong>, then spend points to download what others share.</p>
+                        </div>
+                        <button class="btn-primary hero-btn" onclick="handleRestrictedAction('upload')">
+                            <i class="fas fa-cloud-upload-alt"></i> Share a book
+                        </button>
+                    </div>
+
                     <div id="trendingSection">
                         <div class="section-header">
                             <h2>Trending Now <i class="fas fa-fire text-warning"></i></h2>
                             <p class="section-subtitle">Most downloaded this week</p>
                         </div>
-                        <div class="books-grid" id="trendingGrid"></div>
+                        <div class="books-grid books-row" id="trendingGrid"></div>
                         <div class="divider"></div>
                     </div>
 
-                    <div class="section-header">
-                        <h2>Explore Collection</h2>
-                    </div>
-                    
-                    <div class="category-tabs">
-                        <button class="cat-btn active" onclick="filterCategory('All', this)">All Books</button>
-                        <button class="cat-btn" onclick="filterCategory('Technology', this)">Technology</button>
-                        <button class="cat-btn" onclick="filterCategory('Fiction', this)">Fiction</button>
-                        <button class="cat-btn" onclick="filterCategory('Science', this)">Science</button>
-                        <button class="cat-btn" onclick="filterCategory('Business', this)">Business</button>
+                    <div class="section-header section-header-row">
+                        <h2 id="collectionTitle">Explore Collection</h2>
+                        <select id="sortSelect" class="sort-select" aria-label="Sort books">
+                            <option value="newest">Newest</option>
+                            <option value="rating">Top rated</option>
+                            <option value="cost-asc">Cheapest</option>
+                            <option value="title">Title A–Z</option>
+                        </select>
                     </div>
 
-                    <div class="books-grid" id="booksGrid">
-                        </div>
-                    <p id="noResults" class="empty-state" style="display:none;">No books found matching your search.</p>
+                    <div class="category-tabs" id="categoryTabs" role="tablist">
+                        <button class="cat-btn active" data-category="All">All Books</button>
+                        <button class="cat-btn" data-category="Technology">Technology</button>
+                        <button class="cat-btn" data-category="Fiction">Fiction</button>
+                        <button class="cat-btn" data-category="Science">Science</button>
+                        <button class="cat-btn" data-category="Business">Business</button>
+                        <button class="cat-btn" data-category="Other">Other</button>
+                    </div>
+
+                    <div class="books-grid" id="booksGrid"></div>
+                    <div id="noResults" class="empty-state" hidden>
+                        <i class="fas fa-search"></i>
+                        <p>No books found matching your search.</p>
+                    </div>
                 </section>
 
-                <section id="view-wishlist" class="view-section" style="display: none;">
+                <section id="view-wishlist" class="view-section" hidden>
                     <div class="section-header"><h2>My Wishlist</h2></div>
                     <div class="books-grid" id="wishlistGrid"></div>
-                    <div id="emptyWish" class="empty-state" style="display:none;">
+                    <div id="emptyWish" class="empty-state" hidden>
                         <i class="far fa-heart"></i>
-                        <p>Your wishlist is empty.</p>
+                        <p>Your wishlist is empty. Tap the <i class="far fa-heart inline-icon"></i> on any book to save it.</p>
                     </div>
                 </section>
 
-                <section id="view-history" class="view-section" style="display: none;">
-                    
-                    <div class="history-tabs-container" style="margin-bottom: 20px; border-bottom: 1px solid var(--border);">
-                        <button class="tab-link active" onclick="switchHistoryTab('downloads')">Downloads</button>
-                        <button class="tab-link" onclick="switchHistoryTab('uploads')">My Uploads</button>
+                <section id="view-history" class="view-section" hidden>
+                    <div class="section-header"><h2>History</h2></div>
+                    <div class="history-tabs-container" role="tablist">
+                        <button class="tab-link active" data-tab="downloads" onclick="switchHistoryTab('downloads')">Downloads</button>
+                        <button class="tab-link" data-tab="uploads" onclick="switchHistoryTab('uploads')">My Uploads</button>
                     </div>
 
-                    <div id="hist-downloads" class="history-content active">
-                        <div class="section-header"><h4>Books You've Downloaded</h4></div>
-                        <div class="books-grid" id="downloadHistoryGrid"></div>
-                        <div id="emptyDownHist" class="empty-state" style="display:none;">
+                    <div id="hist-downloads" class="history-content">
+                        <div class="history-list" id="downloadHistoryList"></div>
+                        <div id="emptyDownHist" class="empty-state" hidden>
                             <i class="fas fa-download"></i>
                             <p>You haven't downloaded any books yet.</p>
                         </div>
                     </div>
 
-                    <div id="hist-uploads" class="history-content" style="display: none;">
-                        <div class="section-header"><h4>Books You've Contributed</h4></div>
-                        <div class="books-grid" id="uploadHistoryGrid"></div>
-                        <div id="emptyUpHist" class="empty-state" style="display:none;">
+                    <div id="hist-uploads" class="history-content" hidden>
+                        <div class="history-list" id="uploadHistoryList"></div>
+                        <div id="emptyUpHist" class="empty-state" hidden>
                             <i class="fas fa-cloud-upload-alt"></i>
                             <p>You haven't uploaded any books yet.</p>
                         </div>
                     </div>
                 </section>
 
-                <section id="view-upload" class="view-section" style="display: none;">
-                    <div class="upload-container pro-mode">
+                <section id="view-upload" class="view-section" hidden>
+                    <div class="upload-container">
                         <div class="upload-header">
                             <h2>Submit Resource</h2>
-                            <p style="color: var(--text-muted);">Share your knowledge with the community.</p>
+                            <p class="muted">Share your knowledge with the community.</p>
                         </div>
 
                         <div class="upload-guidelines">
                             <div class="guideline-item">
                                 <i class="fas fa-file-pdf"></i>
-                                <div>
-                                    <h6 style="margin:0;">PDF / EPUB</h6>
-                                    <small style="color:var(--text-muted);">Supported Formats</small>
-                                </div>
+                                <div><h6>PDF / EPUB</h6><small>Link to a shared file</small></div>
                             </div>
                             <div class="guideline-item">
                                 <i class="fas fa-image"></i>
-                                <div>
-                                    <h6 style="margin:0;">Default Cover</h6>
-                                    <small style="color:var(--text-muted);">Auto-generated if empty</small>
-                                </div>
+                                <div><h6>Auto cover</h6><small>Generated from the title</small></div>
                             </div>
                             <div class="guideline-item">
-                                <i class="fas fa-check-circle"></i>
-                                <div>
-                                    <h6 style="margin:0;">Verified</h6>
-                                    <small style="color:var(--text-muted);">Quality Control</small>
-                                </div>
+                                <i class="fas fa-coins"></i>
+                                <div><h6>+100 points</h6><small>For every book you share</small></div>
                             </div>
                         </div>
-                        
-                        <form onsubmit="handleUpload(event)" class="upload-form-grid">
-                            
+
+                        <form id="uploadForm" class="upload-form-grid" novalidate>
                             <div class="upload-col">
-                                <div class="form-group">
-                                    <label style="display:block; margin-bottom: 6px; font-size: 0.85rem; font-weight: 600; color: var(--text-muted);">BOOK DETAILS</label>
-                                    
-                                    <div class="input-with-icon" style="margin-bottom: 15px;">
-                                        <i class="fas fa-heading"></i>
-                                        <input type="text" id="upTitle" placeholder="Book Title" required>
-                                    </div>
-
-                                    <div class="input-with-icon" style="margin-bottom: 15px;">
-                                        <i class="fas fa-feather-alt"></i>
-                                        <input type="text" id="upAuthor" placeholder="Author Name" required>
-                                    </div>
-
-                                    <div class="input-with-icon">
-                                        <i class="fas fa-layer-group"></i>
-                                        <select id="upCategory">
-                                            <option value="Technology">Technology</option>
-                                            <option value="Fiction">Fiction</option>
-                                            <option value="Science">Science</option>
-                                            <option value="Business">Business</option>
-                                            <option value="Other">Other</option>
-                                        </select>
-                                    </div>
+                                <label class="field-label">Book details</label>
+                                <div class="input-with-icon">
+                                    <i class="fas fa-heading"></i>
+                                    <input type="text" id="upTitle" placeholder="Book title" maxlength="150" required>
+                                </div>
+                                <div class="input-with-icon">
+                                    <i class="fas fa-feather-alt"></i>
+                                    <input type="text" id="upAuthor" placeholder="Author name" maxlength="100" required>
+                                </div>
+                                <div class="input-with-icon">
+                                    <i class="fas fa-layer-group"></i>
+                                    <select id="upCategory" aria-label="Category">
+                                        <option value="Technology">Technology</option>
+                                        <option value="Fiction">Fiction</option>
+                                        <option value="Science">Science</option>
+                                        <option value="Business">Business</option>
+                                        <option value="Other">Other</option>
+                                    </select>
+                                    <i class="fas fa-chevron-down select-caret"></i>
                                 </div>
                             </div>
 
                             <div class="upload-col">
-                                <div class="form-group">
-                                    <label style="display:block; margin-bottom: 6px; font-size: 0.85rem; font-weight: 600; color: var(--text-muted);">FILE & SETTINGS</label>
-                                    
-                                    <div class="input-with-icon" style="margin-bottom: 15px;">
-                                        <i class="fas fa-link"></i>
-                                        <input type="url" id="upUrl" placeholder="Download Link (Drive/Dropbox)" required>
-                                    </div>
-                                    
-                                    <div class="input-with-icon" style="margin-bottom: 15px;">
-                                        <i class="fas fa-coins"></i>
-                                        <input type="number" id="upCost" value="0" min="0" placeholder="Cost (Points) - 0 for Free" required>
-                                    </div>
-
-                                    <div class="input-with-icon">
-                                        <i class="fas fa-star"></i>
-                                        <input type="number" id="upRating" placeholder="Rating (1.0 - 5.0)" min="1" max="5" step="0.1" required>
-                                    </div>
+                                <label class="field-label">File &amp; settings</label>
+                                <div class="input-with-icon">
+                                    <i class="fas fa-link"></i>
+                                    <input type="url" id="upUrl" placeholder="Download link (Drive / Dropbox / PDF)" required>
+                                </div>
+                                <div class="input-with-icon">
+                                    <i class="fas fa-coins"></i>
+                                    <input type="number" id="upCost" value="0" min="0" max="1000" placeholder="Cost in points (0 = free)" aria-label="Cost in points" required>
+                                </div>
+                                <div class="input-with-icon">
+                                    <i class="fas fa-star"></i>
+                                    <input type="number" id="upRating" placeholder="Your rating (1.0 – 5.0)" min="1" max="5" step="0.1" required>
                                 </div>
                             </div>
 
-                            <div class="upload-notice-box" style="grid-column: 1 / -1; margin-top: 10px;">
-                                <div class="icon-box"><i class="fas fa-info-circle"></i></div>
-                                <div class="text-box">
-                                    <h5 style="margin: 0; font-size: 0.95rem; color: var(--primary-color);">Note</h5>
-                                    <p style="margin: 2px 0 0; color: var(--text-muted); font-size: 0.8rem;">
-                                        This book will only be visible to you in your "My Uploads" history as per your request.
-                                    </p>
-                                </div>
-                            </div>
-                            
-                            <div class="upload-footer" style="grid-column: 1 / -1; border: none; padding-top: 15px;">
-                                <button type="submit" class="btn-primary btn-large" style="width: 100%; padding: 16px; border-radius: 12px; font-size: 1.1rem;">
-                                    <i class="fas fa-paper-plane" style="margin-right: 8px;"></i> Publish to Library
-                                </button>
+                            <div class="upload-notice-box">
+                                <i class="fas fa-info-circle"></i>
+                                <p>Your book is added to the public library right away. Only share files you have the right to distribute.</p>
                             </div>
 
+                            <button type="submit" class="btn-primary btn-large" id="uploadSubmit">
+                                <i class="fas fa-paper-plane"></i> Publish to Library
+                            </button>
                         </form>
                     </div>
                 </section>
@@ -245,120 +249,108 @@
                         <div class="footer-col">
                             <h4>BookSwap</h4>
                             <p>Connecting readers worldwide.</p>
-                            <div class="social-icons">
-                                <i class="fab fa-facebook"></i>
-                                <i class="fab fa-twitter"></i>
-                                <i class="fab fa-instagram"></i>
-                            </div>
                         </div>
                         <div class="footer-col">
                             <h4>Platform</h4>
-                            <a href="#" onclick="switchView('home')">Library</a>
-                            <a href="#" onclick="handleRestrictedAction('upload')">Upload</a>
-                        </div>
-                        <div class="footer-col">
-                            <h4>Legal</h4>
-                            <a href="#">Privacy</a>
-                            <a href="#">Terms</a>
+                            <a href="#" onclick="switchView('home'); return false;">Library</a>
+                            <a href="#" onclick="handleRestrictedAction('upload'); return false;">Upload</a>
                         </div>
                     </div>
-                    <div class="footer-bottom">
-                        &copy; 2025 BookSwap Inc. All rights reserved.
-                    </div>
+                    <div class="footer-bottom">&copy; <span id="year"></span> BookSwap. All rights reserved.</div>
                 </footer>
-
             </div>
         </main>
     </div>
 
-    <div id="cookieBanner" class="cookie-banner" style="display: none;">
+    <div id="cookieBanner" class="cookie-banner" hidden>
         <div class="cookie-content">
-            <div class="cookie-text">
-                <p><strong>🍪 Cookies!</strong> We use cookies to enable login sessions and save your preferences.</p>
-            </div>
-            <button class="btn-primary" onclick="acceptCookies()">Accept</button>
+            <p><strong>🍪 Heads up:</strong> we store your login session and preferences in your browser.</p>
+            <button class="btn-primary" onclick="acceptCookies()">OK</button>
         </div>
     </div>
 
-    <div class="modal-overlay" id="authModal">
-        <div class="modal-card">
-            <button class="close-modal" onclick="closeAuthModal()">&times;</button>
+    <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+    <!-- Auth modal -->
+    <div class="modal-overlay" id="authModal" onclick="if (event.target === this) closeAuthModal()">
+        <div class="modal-card" role="dialog" aria-modal="true" aria-label="Login or sign up">
+            <button class="close-modal" onclick="closeAuthModal()" aria-label="Close">&times;</button>
             <div class="auth-header">
                 <div class="auth-tabs">
-                    <button class="tab-btn active" onclick="switchAuthTab('login')">Login</button>
-                    <button class="tab-btn" onclick="switchAuthTab('signup')">Sign Up</button>
+                    <button class="tab-btn active" data-tab="login" onclick="switchAuthTab('login')">Login</button>
+                    <button class="tab-btn" data-tab="signup" onclick="switchAuthTab('signup')">Sign Up</button>
                 </div>
             </div>
-            
+
             <div class="auth-body">
-                <form id="loginForm" class="auth-form active" onsubmit="processLogin(event)">
+                <form id="loginForm" class="auth-form active">
                     <div class="form-group">
-                        <label>Username</label>
-                        <input type="text" id="logUser" required>
+                        <label for="logEmail">Email</label>
+                        <input type="text" id="logEmail" autocomplete="username" required>
                     </div>
                     <div class="form-group">
-                        <label>Password</label>
-                        <input type="password" id="logPass" required>
+                        <label for="logPass">Password</label>
+                        <input type="password" id="logPass" autocomplete="current-password" required>
                     </div>
+                    <p class="demo-hint" id="demoHint" hidden>Demo account: <code>admin@test.com</code> / <code>123</code></p>
                     <button type="submit" class="btn-primary">Login to Account</button>
                 </form>
 
-                <form id="signupForm" class="auth-form" onsubmit="processSignup(event)">
+                <form id="signupForm" class="auth-form">
                     <div class="form-group">
-                        <label>Username</label>
-                        <input type="text" id="signUser" required>
+                        <label for="signUser">Username</label>
+                        <input type="text" id="signUser" autocomplete="nickname" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]+" title="Letters, numbers and underscores" required>
                     </div>
                     <div class="form-group">
-                        <label>Email Address</label>
-                        <input type="email" id="signEmail" required>
+                        <label for="signEmail">Email address</label>
+                        <input type="email" id="signEmail" autocomplete="email" required>
                     </div>
                     <div class="form-group">
-                        <label>Password</label>
-                        <input type="password" id="signPass" required>
+                        <label for="signPass">Password</label>
+                        <input type="password" id="signPass" autocomplete="new-password" minlength="6" required>
                     </div>
+                    <p class="demo-hint">New accounts start with <strong>100 points</strong>.</p>
                     <button type="submit" class="btn-primary">Create New Account</button>
                 </form>
             </div>
         </div>
     </div>
 
-<div id="previewModal" class="modal-overlay" onclick="if(event.target === this) closePreviewModal()">
-    <div class="modal-content">
-        <button class="close-modal" onclick="closePreviewModal()">&times;</button>
-        
-        <div class="preview-content">
-            <div class="preview-left">
-                <img id="pImg" src="" alt="Book Cover">
-            </div>
-
-            <div class="preview-right">
-                <span class="badge badge-secondary" id="pCategory">Category</span>
-                <h2 id="pTitle">Book Title</h2>
-                <p class="author-text" id="pAuthor">Author Name</p>
-                
-                <div class="stats-row">
-                    <span class="stat-badge"><i class="fas fa-star text-warning"></i> <span id="pRating">0</span></span>
-                    <span class="stat-badge"><i class="fas fa-coins text-warning"></i> <span id="pCost">0</span> pts</span>
+    <!-- Book preview modal -->
+    <div id="previewModal" class="modal-overlay" onclick="if (event.target === this) closePreviewModal()">
+        <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="pTitle">
+            <button class="close-modal" onclick="closePreviewModal()" aria-label="Close">&times;</button>
+            <div class="preview-content">
+                <div class="preview-left">
+                    <img id="pImg" src="" alt="Book cover">
                 </div>
+                <div class="preview-right">
+                    <span class="badge" id="pCategory">Category</span>
+                    <h2 id="pTitle">Book Title</h2>
+                    <p class="author-text" id="pAuthor">Author Name</p>
 
-                <div class="desc-box">
-                    <h5>Description</h5>
-                    <p id="pDesc">Book details go here...</p>
-                </div>
+                    <div class="stats-row">
+                        <span class="stat-badge"><i class="fas fa-star text-warning"></i> <span id="pRating">0</span></span>
+                        <span class="stat-badge"><i class="fas fa-coins text-warning"></i> <span id="pCost">0</span></span>
+                    </div>
 
-                <div class="modal-actions">
-                    <button class="btn-card btn-card-primary" id="dlBtn">
-                        Download Now
-                    </button>
-                    <button class="btn-card btn-card-outline" id="wishBtn">
-                        <i class="far fa-heart"></i> Add to Wishlist
-                    </button>
+                    <div class="desc-box">
+                        <p id="pDesc"></p>
+                    </div>
+
+                    <div class="modal-actions">
+                        <button class="btn-card btn-card-primary" id="dlBtn">Download</button>
+                        <button class="btn-card btn-card-outline" id="wishBtn"><i class="far fa-heart"></i> Wishlist</button>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
-</div>
 
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="config.js"></script>
+    <script src="seed.js"></script>
+    <script src="api.js"></script>
     <script src="script.js"></script>
 </body>
 </html>
