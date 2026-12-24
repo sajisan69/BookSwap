@@ -21,6 +21,8 @@ Open the folder in VS Code and click **Go Live** (Live Server extension), or run
 4. Open **Authentication → URL Configuration** and set **Site URL** to your Vercel URL (e.g. `https://bookswap.vercel.app`) so confirmation emails link back to your site.
 5. Optional: under **Authentication → Providers → Email** you can turn off "Confirm email" while testing.
 
+**Cover image uploads:** `schema.sql` also creates a public `covers` storage bucket. If your database was set up before cover uploads existed, run [`supabase/migrations/002_cover_uploads.sql`](supabase/migrations/002_cover_uploads.sql) once in the SQL Editor.
+
 The anon key is meant to be public. Security comes from Row Level Security in the database: users can only read their own data, download links are only revealed after paying points, and points can only change through server-side functions.
 
 ## Deploy to Vercel
