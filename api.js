@@ -14,7 +14,7 @@
 //   getProfile()                   -> profile | null
 //   getBook(bookId)                -> { url, points, charged }   (spends points once)
 //   toggleWishlist(bookId)         -> boolean (true if now in wishlist)
-//   uploadBook({title,author,category,cost,rating,url}) -> { book, points, reward }
+//   uploadBook({title,author,category,cost,rating,url,cover?:Blob}) -> { book, points, reward }
 //
 // Book:    { id, title, author, category, cost, rating, trending, image, uploadedBy, createdAt }
 // Profile: { id, username, email, points, wishlist:number[], owned:number[],
@@ -37,8 +37,17 @@
         if (!/^https?:\/\//i.test(url)) throw new Error('Download link must start with http:// or https://');
         if (!Number.isFinite(cost) || cost < 0 || cost > 1000) throw new Error('Cost must be between 0 and 1000 points.');
         if (!Number.isFinite(rating) || rating < 1 || rating > 5) throw new Error('Rating must be between 1 and 5.');
-        return { title, author, category: b.category, url, cost, rating: Math.round(rating * 10) / 10 };
+        const cover = b.cover || null;
+        if (cover && (!/^image\/(jpeg|png|webp)$/.test(cover.type) || cover.size > 2 * 1024 * 1024)) throw new Error('Cover must be a JPG, PNG or WebP image under 2 MB.');
+        return { title, author, category: b.category, url, cost, rating: Math.round(rating * 10) / 10, cover };
     }
+
+    const blobToDataUrl = blob => new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(r.result);
+        r.onerror = () => reject(new Error('Could not read the cover image.'));
+        r.readAsDataURL(blob);
+    });
 
     // ---------------------------------------------------------------- Local
     function createLocalApi() {
@@ -146,11 +155,13 @@
                 const user = requireUser();
                 const v = validateUpload(input);
                 const all = books();
+                const image = v.cover ? await blobToDataUrl(v.cover) : null;
                 const book = { id: Date.now(), title: v.title, author: v.author, category: v.category,
-                               cost: v.cost, rating: v.rating, trending: false, image: null,
+                               cost: v.cost, rating: v.rating, trending: false, image,
                                downloadUrl: v.url, uploadedBy: user.id, createdAt: new Date().toISOString() };
                 all.unshift(book);
-                write(K.books, all);
+                try { write(K.books, all); }
+                catch { throw new Error('Browser storage is full. Try a smaller cover image.'); }
                 user.points += UPLOAD_REWARD;
                 user.owned.push(book.id);
                 user.uploads.unshift({ bookId: book.id, title: book.title, at: book.createdAt });
@@ -233,7 +244,7 @@
                 if (!avail.data) throw new Error('That username is taken.');
                 const { data, error } = await sb.auth.signUp({
                     email: (email || '').trim(), password,
-                    options: { data: { username }, emailRedirectTo: window.location.origin }
+                    options: { data: { username }, emailRedirectTo: window.location.origin + window.location.pathname }
                 });
                 fail(error);
                 if (!data.session) return { profile: null, needsConfirmation: true };
@@ -270,10 +281,22 @@
 
             async uploadBook(input) {
                 const v = validateUpload(input);
-                const { data, error } = await sb.rpc('upload_book', {
+                const user = await uid();
+                if (!user) throw new Error('Please log in first.');
+                let image = null;
+                if (v.cover) {
+                    const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[v.cover.type];
+                    const path = `${user.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+                    const up = await sb.storage.from('covers').upload(path, v.cover, { contentType: v.cover.type, cacheControl: '31536000' });
+                    fail(up.error, 'Could not upload the cover image.');
+                    image = sb.storage.from('covers').getPublicUrl(path).data.publicUrl;
+                }
+                const args = {
                     p_title: v.title, p_author: v.author, p_category: v.category,
                     p_cost: v.cost, p_rating: v.rating, p_url: v.url
-                });
+                };
+                if (image) args.p_image = image;
+                const { data, error } = await sb.rpc('upload_book', args);
                 fail(error);
                 const row = await sb.from('books').select(BOOK_COLS).eq('id', data.id).single();
                 fail(row.error);
