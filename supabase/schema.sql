@@ -170,30 +170,34 @@ grant  execute on function public.username_available(text)          to anon, aut
 
 -- ---------------------------------------------------------------- seed data
 -- Starter catalogue (only inserted when the table is empty).
+-- All public domain or openly licensed books with real, freely shareable PDFs.
 
 insert into public.books (title, author, category, cost, rating, trending, image, download_url)
 select * from (values
-    ('Clean Code', 'Robert C. Martin', 'Technology', 50, 4.8, true, 'images/cleancode.jpg', 'https://ptgmedia.pearsoncmg.com/images/9780132350884/samplepages/9780132350884.pdf'),
-    ('The Great Gatsby', 'F. Scott Fitzgerald', 'Fiction', 20, 4.5, true, 'images/greatgatsby.jpg', 'https://www.gutenberg.org/files/64317/64317-pdf.pdf'),
-    ('Astrophysics for People in a Hurry', 'Neil deGrasse Tyson', 'Science', 40, 4.9, true, 'images/astrophysics.jpg', 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf'),
-    ('UI Design 2025', 'Sarah Jenkins', 'Technology', 60, 4.2, false, 'images/uidesign.jpg', 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf'),
-    ('Modern Biology', 'Dr. A. P. Raven', 'Science', 35, 4, false, 'images/biology.jpg', 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf'),
-    ('Harry Potter', 'J.K. Rowling', 'Fiction', 45, 4.7, true, 'images/harrypotter.jpg', 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf'),
-    ('History of Rome', 'Mary Beard', 'Other', 30, 3.8, false, 'images/rome.jpg', 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf'),
-    ('Python Mastery', 'Eric Matthes', 'Technology', 55, 4.6, false, 'images/python.jpg', 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf'),
-    ('Chemistry Basics', 'John Moore', 'Science', 25, 4.1, false, 'images/chemistry.jpg', 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf'),
-    ('The Alchemist', 'Paulo Coelho', 'Fiction', 15, 4.3, true, 'images/TheAlchemist.jpg', 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf'),
-    ('Data Structures', 'Gayle L. McDowell', 'Technology', 70, 4.4, false, 'images/DSA.jpg', 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf'),
-    ('Quantum Physics', 'Richard Feynman', 'Science', 80, 4.9, true, 'images/Qphysics.jpg', 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf'),
-    ('To Kill a Mockingbird', 'Harper Lee', 'Fiction', 30, 4.6, false, 'images/mockingbird.jpg', 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf'),
-    ('Machine Learning', 'Andrew Ng', 'Technology', 90, 4.8, true, 'images/ML.jpg', 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf'),
-    ('Genetics 101', 'Dr. Siddra Ijaz', 'Science', 45, 4.2, false, 'images/genetics.png', 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf'),
-    ('1984', 'George Orwell', 'Fiction', 25, 4.5, true, 'images/1984.jpg', 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf'),
-    ('Web Development', 'Angela Yu', 'Technology', 65, 4.3, false, null, 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf'),
-    ('Environmental Science', 'G. Tyler Miller', 'Science', 50, 4.7, true, null, 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf'),
-    ('The Hobbit', 'J.R.R. Tolkien', 'Fiction', 40, 4.4, false, null, 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf'),
-    ('Cybersecurity Basics', 'Kevin Mitnick', 'Technology', 75, 4.6, true, null, 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf'),
-    ('Relativity Theory', 'Albert Einstein', 'Science', 85, 4.5, false, null, 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf'),
-    ('Pride and Prejudice', 'Jane Austen', 'Fiction', 20, 4.3, true, null, 'https://www.gutenberg.org/files/1342/1342-pdf.pdf')
+    ('Pro Git', 'Scott Chacon & Ben Straub', 'Technology', 40, 4.8, true, 'images/books/progit.jpg', 'https://github.com/progit/progit2/releases/download/2.1.449/progit.pdf'),
+    ('Think Python', 'Allen B. Downey', 'Technology', 35, 4.7, true, 'images/books/thinkpython.jpg', 'https://greenteapress.com/thinkpython2/thinkpython2.pdf'),
+    ('Eloquent JavaScript', 'Marijn Haverbeke', 'Technology', 45, 4.7, true, 'images/books/eloquentjs.jpg', 'https://eloquentjavascript.net/Eloquent_JavaScript.pdf'),
+    ('Think Java', 'Allen B. Downey & Chris Mayfield', 'Technology', 35, 4.4, false, 'images/books/thinkjava.jpg', 'https://greenteapress.com/thinkjava7/thinkjava2.pdf'),
+    ('Mathematics for Computer Science', 'Eric Lehman, F. Thomson Leighton & Albert R. Meyer', 'Technology', 60, 4.6, false, 'images/books/mcs.jpg', 'https://courses.csail.mit.edu/6.042/spring18/mcs.pdf'),
+    ('Think Complexity', 'Allen B. Downey', 'Technology', 40, 4.3, false, 'images/books/thinkcomplexity.jpg', 'https://greenteapress.com/complexity2/thinkcomplexity2.pdf'),
+    ('University Physics, Volume 1', 'OpenStax', 'Science', 55, 4.6, true, 'images/books/os-physics.png', 'https://assets.openstax.org/oscms-prodcms/media/documents/university-physics-volume-1_-_WEB.pdf'),
+    ('Chemistry 2e', 'OpenStax', 'Science', 50, 4.5, false, 'images/books/os-chemistry.png', 'https://assets.openstax.org/oscms-prodcms/media/documents/chemistry-2e_-_WEB.pdf'),
+    ('Astronomy 2e', 'OpenStax', 'Science', 50, 4.7, true, 'images/books/os-astronomy.png', 'https://assets.openstax.org/oscms-prodcms/media/documents/astronomy-2e_-_WEB.pdf'),
+    ('Introduction to Probability', 'Charles M. Grinstead & J. Laurie Snell', 'Science', 45, 4.4, false, 'images/books/probability.jpg', 'https://math.dartmouth.edu/~prob/prob/prob.pdf'),
+    ('Think Stats', 'Allen B. Downey', 'Science', 35, 4.3, false, 'images/books/thinkstats.jpg', 'https://greenteapress.com/thinkstats2/thinkstats2.pdf'),
+    ('Think Bayes', 'Allen B. Downey', 'Science', 35, 4.4, false, 'images/books/thinkbayes.jpg', 'https://greenteapress.com/thinkbayes/thinkbayes.pdf'),
+    ('Pride and Prejudice', 'Jane Austen', 'Fiction', 20, 4.7, true, 'images/books/pride.jpg', 'https://www.planetebook.com/free-ebooks/pride-and-prejudice.pdf'),
+    ('Frankenstein', 'Mary Shelley', 'Fiction', 20, 4.5, true, 'images/books/frankenstein.jpg', 'https://www.planetebook.com/free-ebooks/frankenstein.pdf'),
+    ('The Great Gatsby', 'F. Scott Fitzgerald', 'Fiction', 25, 4.5, true, 'images/books/gatsby.jpg', 'https://www.planetebook.com/free-ebooks/the-great-gatsby.pdf'),
+    ('Alice''s Adventures in Wonderland', 'Lewis Carroll', 'Fiction', 15, 4.4, false, 'images/books/alice.jpg', 'https://www.planetebook.com/free-ebooks/alices-adventures-in-wonderland.pdf'),
+    ('Dracula', 'Bram Stoker', 'Fiction', 20, 4.5, true, 'images/books/dracula.jpg', 'https://www.planetebook.com/free-ebooks/dracula.pdf'),
+    ('Moby Dick', 'Herman Melville', 'Fiction', 25, 4.1, false, 'images/books/mobydick.jpg', 'https://www.planetebook.com/free-ebooks/moby-dick.pdf'),
+    ('The Picture of Dorian Gray', 'Oscar Wilde', 'Fiction', 20, 4.6, false, 'images/books/doriangray.jpg', 'https://www.planetebook.com/free-ebooks/the-picture-of-dorian-gray.pdf'),
+    ('Jane Eyre', 'Charlotte Brontë', 'Fiction', 20, 4.5, false, 'images/books/janeeyre.jpg', 'https://www.planetebook.com/free-ebooks/jane-eyre.pdf'),
+    ('The Time Machine', 'H. G. Wells', 'Fiction', 15, 4.2, false, 'images/books/timemachine.jpg', 'https://www.planetebook.com/free-ebooks/the-time-machine.pdf'),
+    ('Wuthering Heights', 'Emily Brontë', 'Fiction', 20, 4.3, false, 'images/books/wuthering.jpg', 'https://www.planetebook.com/free-ebooks/wuthering-heights.pdf'),
+    ('The Art of War', 'Sun Tzu', 'Other', 15, 4.6, true, 'images/books/artofwar.jpg', 'https://sites.ualberta.ca/~enoch/Readings/The_Art_Of_War.pdf'),
+    ('The Prince', 'Niccolò Machiavelli', 'Other', 15, 4.2, false, 'images/books/prince.jpg', 'https://www.planetebook.com/free-ebooks/the-prince.pdf'),
+    ('The Odyssey', 'Homer', 'Other', 20, 4.4, false, 'images/books/odyssey.jpg', 'https://www.planetebook.com/free-ebooks/the-odyssey.pdf')
 ) as v (title, author, category, cost, rating, trending, image, download_url)
 where not exists (select 1 from public.books);

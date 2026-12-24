@@ -42,7 +42,7 @@
 
     // ---------------------------------------------------------------- Local
     function createLocalApi() {
-        const K = { books: 'bs_books_v10', users: 'bs_users_v10', session: 'bs_session_v10' };
+        const K = { books: 'bs_books_v11', users: 'bs_users_v10', session: 'bs_session_v10' };
         const listeners = [];
 
         const read = (k, fallback) => {
